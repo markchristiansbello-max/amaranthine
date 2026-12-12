@@ -22,10 +22,10 @@ export function createPetal(THREE, L, W, U = 16, V = 24) {
   const count = pos.count;
   const cols = new Float32Array(count * 3);
   const uv = new Array(count);
-  const deep = new THREE.Color(0x54218f);
-  const mid = new THREE.Color(0x9250d0);
-  const light = new THREE.Color(0xd9b8f4);
-  const rim = new THREE.Color(0xf0dcff);
+  const deep = new THREE.Color(0x6500ff);
+  const mid = new THREE.Color(0xb000ff);
+  const light = new THREE.Color(0xf080ff);
+  const rim = new THREE.Color(0xffffff);
   const c = new THREE.Color();
 
   for (let i = 0; i < count; i++) {
@@ -112,9 +112,34 @@ export function createFlower(THREE) {
 
   // Layered peony-like bloom: outer petals are larger and more open; inner petals are shorter and upright.
   const petalMat = new THREE.MeshPhysicalMaterial({
-    vertexColors: true, side: THREE.DoubleSide, roughness: .34, metalness: .015,
-    clearcoat: .28, clearcoatRoughness: .42, sheen: .35, sheenColor: new THREE.Color(0xcda5ff),
-    emissive: 0x32104f, emissiveIntensity: .16
+    vertexColors: true,
+    side: THREE.DoubleSide,
+
+    // Smooth liquid-glass surface
+    roughness: 0.075,
+    metalness: 0.025,
+
+    // Deep glossy reflections
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.045,
+
+    // Liquid iridescent violet highlights
+    sheen: 1.0,
+    sheenColor: new THREE.Color(0xe5baff),
+    iridescence: 1.0,
+    iridescenceIOR: 1.45,
+    iridescenceThicknessRange: [180, 700],
+
+    // Translucent glass body
+    transmission: 0.25,
+    thickness: 0.65,
+    ior: 1.46,
+    attenuationColor: new THREE.Color(0x8b35ff),
+    attenuationDistance: 2.0,
+
+    // Neon purple inner glow
+    emissive: 0xa000ff,
+    emissiveIntensity: 0.90
   });
   const rings = [
     { n: 9, tilt: 1.38, L: 1.38, W: .53, d: 0, spread: 1.00 },
@@ -140,10 +165,22 @@ export function createFlower(THREE) {
 
   // A detailed golden pollen heart with fine filaments.
   const core = new THREE.Mesh(new THREE.SphereGeometry(.145, 28, 20), new THREE.MeshPhysicalMaterial({
-    color: 0xf6c96b, roughness: .32, metalness: .38, emissive: 0x8a4a12, emissiveIntensity: .28
+    color: 0xffff36,
+    roughness: .20,
+    metalness: .12,
+    clearcoat: 1.0,
+    clearcoatRoughness: .08,
+    emissive: 0xffc400,
+    emissiveIntensity: 1.35
   }));
   core.position.y = .10; head.add(core);
-  const pollenMat = new THREE.MeshStandardMaterial({ color: 0xffdf91, roughness: .48, metalness: .18, emissive: 0x9b5a18, emissiveIntensity: .18 });
+  const pollenMat = new THREE.MeshStandardMaterial({
+    color: 0xffff70,
+    roughness: .24,
+    metalness: .08,
+    emissive: 0xffb900,
+    emissiveIntensity: 1.0
+  });
   const pollen = new THREE.InstancedMesh(new THREE.SphereGeometry(.018, 7, 6), pollenMat, 72);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < 72; i++) {
@@ -155,7 +192,13 @@ export function createFlower(THREE) {
 
   const stam = new THREE.Group(); head.add(stam);
   const filamentMat = new THREE.MeshStandardMaterial({ color: 0xf0c5ff, roughness: .42, metalness: .08 });
-  const antherMat = new THREE.MeshStandardMaterial({ color: 0xffd77c, roughness: .38, metalness: .2, emissive: 0x75400b, emissiveIntensity: .2 });
+  const antherMat = new THREE.MeshStandardMaterial({
+    color: 0xffff45,
+    roughness: .22,
+    metalness: .08,
+    emissive: 0xffa900,
+    emissiveIntensity: 1.1
+  });
   for (let i = 0; i < 24; i++) {
     const g = new THREE.Group();
     const h = .34 + (i % 5) * .045;
@@ -185,11 +228,20 @@ export function createFlower(THREE) {
     petals.forEach(p => {
       const o = smooth(p.d, p.d + 3.7, b);
       const open = o + (o >= 1 ? Math.sin(time * .65 + p.ph) * .012 : 0);
+
       if (Math.abs(open - p.last) > 1e-4) {
-        p.last = open; p.pt.shape(open, p.ph);
-        p.tl.rotation.x = p.tilt * (.08 + .92 * open);
-        p.tl.rotation.z = Math.sin(p.ph) * .035 * open;
+        p.last = open;
+        p.pt.shape(open, p.ph);
       }
+
+      // Natural living-petal movement
+      const sway = Math.sin(time * .8 + p.ph) * .035 * open;
+      const flutter = Math.sin(time * 1.15 + p.ph * 1.7) * .018 * open;
+      const breathe = Math.sin(time * .55 + p.ph) * .012 * open;
+
+      p.tl.rotation.x = p.tilt * (.08 + .92 * open) + sway;
+      p.tl.rotation.z = Math.sin(p.ph) * .035 * open + flutter;
+      p.tl.rotation.y = breathe;
     });
     const bloom = smooth(7, 13, t);
     halo.material.opacity = .12 + .68 * bloom;
